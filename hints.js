@@ -24,16 +24,17 @@ const TXT={th:['💡 ชี้จุดที่กดได้','✕ ซ่อ�
 let on=false;
 function label(){btn.textContent=TXT[lang()][on?1:0];btn.setAttribute('aria-label',TXT[lang()][on?1:0])}
 function draw(){
-  layer.textContent='';
+  layer.textContent='';layer.style.height='0px';
   if(!on)return;
+  const cw=document.documentElement.clientWidth;layer.style.height=document.documentElement.scrollHeight+'px';
   let n=0;
   TARGETS.forEach(([sel,text])=>document.querySelectorAll(sel).forEach(el=>{
     const r=el.getBoundingClientRect();if(!r.width||!r.height)return;
     const x=r.left+scrollX,y=r.top+scrollY;n++;
-    const ring=document.createElement('div');ring.className='hint-ring';ring.style.cssText=`left:${x-4}px;top:${y-4}px;width:${r.width+8}px;height:${r.height+8}px`;
+    const ring=document.createElement('div');ring.className='hint-ring';const rl=Math.max(2,x-4);ring.style.cssText=`left:${rl}px;top:${y-4}px;width:${Math.min(r.width+8,cw-rl-2)}px;height:${r.height+8}px`;
     const tag=document.createElement('div');tag.className='hint-tag';tag.style.cssText=`left:${Math.max(4,x)}px;top:${y-8}px`;
     const b=document.createElement('b');b.textContent=n;tag.append(b,text[lang()]);
-    layer.append(ring,tag);
+    layer.append(ring,tag);tag.style.left=Math.max(4,Math.min(x,cw-tag.offsetWidth-6))+'px';
   }));
 }
 btn.addEventListener('click',()=>{on=!on;btn.setAttribute('aria-pressed',String(on));label();draw()});
@@ -47,6 +48,7 @@ PULSE.forEach(sel=>{
 });
 new MutationObserver(()=>{label();draw()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 new ResizeObserver(draw).observe(document.body);
+let raf=0;addEventListener('scroll',()=>{if(on&&!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})},{passive:true});
 addEventListener('resize',draw);addEventListener('load',draw);document.addEventListener('toggle',draw,true);
 label();
 })();

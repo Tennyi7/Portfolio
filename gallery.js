@@ -5,13 +5,29 @@ const L={th:{close:'ปิด',prev:'ภาพก่อนหน้า',next:'�
 // alt text follows the page language
 const setAlts=()=>document.querySelectorAll('img[data-alt-th]').forEach(i=>{i.alt=i.dataset['alt'+(lang()==='en'?'En':'Th')]});
 setAlts();new MutationObserver(setAlts).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-// YouTube: nothing from YouTube loads until the visitor presses play
+// YouTube: nothing from YouTube loads until the visitor presses play.
+// YouTube refuses to embed on file:// pages (no web address), so there we open the video in a new tab instead.
+const YT_OK=/^https:\/\/www\.youtube(-nocookie)?\.com$/;
+function ytFallback(box){
+  const a=document.createElement('a');a.className='yt-fallback';a.href='https://www.youtube.com/watch?v='+box.dataset.yt;a.target='_blank';a.rel='noopener';
+  a.textContent=lang()==='en'?'This clip can’t be played here — open it on YouTube ↗':'คลิปนี้เล่นในหน้านี้ไม่ได้ — เปิดดูบน YouTube ↗';
+  box.replaceChildren(a);
+}
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('.yt-play');if(!b)return;
-  const box=b.closest('.yt-lite');const f=document.createElement('iframe');
-  f.src='https://www.youtube-nocookie.com/embed/'+box.dataset.yt+'?autoplay=1&rel=0';
+  const box=b.closest('.yt-lite'),id=box.dataset.yt;
+  if(location.protocol==='file:'){window.open('https://www.youtube.com/watch?v='+id,'_blank','noopener');return}
+  const f=document.createElement('iframe');
+  f.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin);
   f.title=L[lang()].play;f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
+  f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*')}catch(_){}});
   box.replaceChildren(f);
+});
+// If YouTube reports that the video cannot be embedded, show a plain link instead of an error box
+window.addEventListener('message',e=>{
+  if(!YT_OK.test(e.origin))return;let d=e.data;
+  if(typeof d==='string'){try{d=JSON.parse(d)}catch(_){return}}
+  if(d&&d.event==='onError'){const box=document.querySelector('.yt-lite');if(box&&box.querySelector('iframe'))ytFallback(box)}
 });
 // Lightbox
 const items=[...document.querySelectorAll('.gallery-item')];if(!items.length)return;
